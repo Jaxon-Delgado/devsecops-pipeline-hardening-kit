@@ -23,9 +23,22 @@ run:
     - -c
     - |
       set -e
-      cd source-code
+
+      # The semgrep image detects it is running under Docker and, before doing
+      # anything else, chdir's to /src — the path it expects code to be mounted
+      # at. Concourse mounts inputs into the build dir instead, so /src exists
+      # but is empty, and semgrep aborts during startup:
+      #   StopIteration in adjust_for_docker -> next(env.src_directory.iterdir())
+      #   Exception: Detected Docker environment without a code volume
+      # It never reaches the scan, so this looks like a scan failure and is not.
+      #
+      # Point /src at the real input rather than copying the tree into it.
+      # /src is empty here by definition (that is the bug), so rmdir is safe.
+      rmdir /src 2>/dev/null || true
+      ln -sfn "$(pwd)/source-code" /src
+
+      cd /src
       semgrep scan \
         --config auto \
         --severity ERROR \
-        --error \
-        --json --output ../semgrep-results.json
+        --error
