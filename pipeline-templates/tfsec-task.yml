@@ -1,0 +1,23 @@
+# IaC scan gate — tfsec (default; Checkov is the documented fallback if a
+# ruleset gap shows up — see CLAUDE.md standing decisions)
+
+platform: linux
+
+image_resource:
+  type: registry-image
+  source:
+    repository: aquasec/tfsec
+    tag: latest
+
+inputs:
+  - name: terraform-source
+
+run:
+  path: sh
+  args:
+    - -c
+    - |
+      set -e
+      tfsec terraform-source \
+        --minimum-severity HIGH \
+        --no-color

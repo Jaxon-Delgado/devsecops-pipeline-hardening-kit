@@ -1,0 +1,31 @@
+# SAST gate — Semgrep
+# Concourse task fragment. Copy into a pipeline's task list; do not edit in
+# place if this is the kit repo itself.
+#
+# Fails the build (non-zero exit) on any finding at or above the configured
+# severity. Tune --severity per consuming project if needed, but the default
+# here is intentionally strict.
+
+platform: linux
+
+image_resource:
+  type: registry-image
+  source:
+    repository: returntocorp/semgrep
+    tag: latest
+
+inputs:
+  - name: source-code
+
+run:
+  path: sh
+  args:
+    - -c
+    - |
+      set -e
+      cd source-code
+      semgrep scan \
+        --config auto \
+        --severity ERROR \
+        --error \
+        --json --output ../semgrep-results.json

@@ -1,0 +1,48 @@
+# Secret-scan gate — gitleaks
+# Concourse task fragment. Runs BEFORE anything is built, pushed, or committed
+# back to a remote — this is the gate that stops credentials reaching GitHub.
+#
+# Scans full git history (`detect`), not just the working tree: a secret that
+# was committed and later "removed" in a follow-up commit is still in the pack
+# files and still reachable from the remote.
+#
+# Requires the source input to be a real clone with history — set the git
+# resource's depth high enough (or omit it) in the consuming pipeline, or a
+# shallow clone will silently scan almost nothing.
+
+platform: linux
+
+image_resource:
+  type: registry-image
+  source:
+    repository: zricethezav/gitleaks
+    tag: latest
+
+inputs:
+  - name: source-code
+
+params:
+  # Consuming project may ship its own .gitleaks.toml with allowlists.
+  # Allowlists live in the consuming repo, never in this kit.
+  CONFIG_PATH: ""
+
+run:
+  path: sh
+  args:
+    - -c
+    - |
+      set -e
+      cd source-code
+
+      if [ -n "${CONFIG_PATH}" ]; then
+        set -- --config "${CONFIG_PATH}"
+      else
+        set --
+      fi
+
+      gitleaks detect \
+        --source . \
+        --redact \
+        --exit-code 1 \
+        --verbose \
+        "$@"

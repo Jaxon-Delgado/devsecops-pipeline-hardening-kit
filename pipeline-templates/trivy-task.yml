@@ -1,0 +1,30 @@
+# Container image scan gate — Trivy
+# Concourse task fragment. Gates any image push — this task must run and
+# pass before an `put` to a registry resource.
+
+platform: linux
+
+image_resource:
+  type: registry-image
+  source:
+    repository: aquasec/trivy
+    tag: latest
+
+inputs:
+  - name: built-image      # expects an OCI/docker image tarball input
+
+params:
+  IMAGE_TAR: image.tar
+  SEVERITY: CRITICAL,HIGH
+
+run:
+  path: sh
+  args:
+    - -c
+    - |
+      set -e
+      trivy image \
+        --input built-image/${IMAGE_TAR} \
+        --severity ${SEVERITY} \
+        --exit-code 1 \
+        --no-progress

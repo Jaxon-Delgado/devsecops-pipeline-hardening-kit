@@ -1,0 +1,6 @@
+{
+  "_comment": "Copy to settings.local.json (gitignored). Add personal permission overrides here, e.g. extra allowed bash commands for your own workflow.",
+  "permissions": {
+    "allow": []
+  }
+}

@@ -1,0 +1,92 @@
+# Test/demo pipeline for the DevSecOps Pipeline Hardening Kit.
+#
+# Wires all five gates from pipeline-templates/ together (secret scan, SAST,
+# IaC scan, container image scan, Vault secrets fetch) and runs them against
+# this repo itself. Purpose is to validate the fragments actually fly on the
+# homelab Concourse instance before applying the kit to a real project
+# (SmokingDay).
+#
+# The image-scan leg builds a tiny throwaway Alpine image just so Trivy has
+# something to scan — this repo has no app image of its own. Swap that leg
+# out for a project's real image build when reusing this pipeline elsewhere.
+#
+# Set with:
+#   fly -t <TARGET> set-pipeline -p devsecops-kit-test \
+#     -c pipelines/test-pipeline.yml -l pipelines/params.local.yml
+# (copy pipelines/params.example.yml -> params.local.yml and fill in real
+# values first — params.local.yml is gitignored, never commit it)
+
+resources:
+  - name: source-code
+    type: git
+    source:
+      uri: ((git_repo_uri))
+      branch: ((git_branch))
+      # No `depth:` on purpose — gitleaks scans full history, and a shallow
+      # clone would make it pass by simply not seeing most commits.
+      # private_key: ((git_private_key))   # uncomment if the repo is private
+
+jobs:
+  - name: security-gates
+    plan:
+      - get: source-code
+        trigger: false
+
+      - in_parallel:
+          fail_fast: false
+          steps:
+            - task: secret-scan-gitleaks
+              file: source-code/pipeline-templates/gitleaks-task.yml
+
+            - task: sast-semgrep
+              file: source-code/pipeline-templates/semgrep-task.yml
+
+            - task: iac-tfsec
+              file: source-code/pipeline-templates/tfsec-task.yml
+              input_mapping: {terraform-source: source-code}
+
+      - task: fetch-secrets-vault
+        file: source-code/pipeline-templates/vault-secrets-task.yml
+        params:
+          VAULT_ADDR: ((vault_addr))
+          VAULT_ROLE_ID: ((vault_role_id))
+          VAULT_SECRET_ID: ((vault_secret_id))
+          VAULT_SECRET_PATH: ((vault_secret_path))
+
+      - task: make-test-dockerfile
+        config:
+          platform: linux
+          image_resource:
+            type: registry-image
+            source: {repository: busybox, tag: latest}
+          outputs:
+            - name: test-dockerfile
+          run:
+            path: sh
+            args:
+              - -c
+              - |
+                set -e
+                cat > test-dockerfile/Dockerfile <<'EOF'
+                FROM alpine:3.19
+                RUN adduser -D scanme
+                USER scanme
+                EOF
+
+      - task: build-test-image
+        privileged: true
+        config:
+          platform: linux
+          image_resource:
+            type: registry-image
+            source: {repository: concourse/oci-build-task, tag: latest}
+          inputs:
+            - name: test-dockerfile
+          outputs:
+            - name: image
+          run:
+            path: build
+
+      - task: image-scan-trivy
+        file: source-code/pipeline-templates/trivy-task.yml
+        input_mapping: {built-image: image}

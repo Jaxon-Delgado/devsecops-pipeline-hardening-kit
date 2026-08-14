@@ -1,0 +1,15 @@
+# Copy this to params.local.yml (gitignored) and fill in real values before
+# running `fly set-pipeline`. Never commit the filled-in version — placeholders
+# only in this file, per the kit's no-real-secrets convention (see CLAUDE.md).
+
+git_repo_uri: <GIT_REPOSITORY_URL>   # e.g. git@git.homelab.lan:jaxon/devsecops-pipeline-hardening-kit.git
+git_branch: main
+# git_private_key: |
+#   -----BEGIN OPENSSH PRIVATE KEY-----
+#   ...
+#   -----END OPENSSH PRIVATE KEY-----
+
+vault_addr: <VAULT_ADDR>             # e.g. http://vault.homelab.lan:8200
+vault_role_id: <ROLE_ID>
+vault_secret_id: <SECRET_ID>
+vault_secret_path: <secret/path/for/this/project>

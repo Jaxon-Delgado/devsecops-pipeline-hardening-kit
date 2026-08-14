@@ -1,0 +1,16 @@
+# Local/personal overrides — never commit
+CLAUDE.local.md
+.claude/settings.local.json
+pipelines/params.local.yml
+
+# Secrets — should never exist here, but block them just in case
+*.env
+.env*
+*secret*
+*.pem
+*.key
+vault-token*
+
+# OS/editor cruft
+.DS_Store
+.vscode/

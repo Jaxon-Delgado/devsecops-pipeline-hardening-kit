@@ -1,0 +1,10 @@
+# CLAUDE.local.md (example — copy to CLAUDE.local.md, which is gitignored)
+
+Personal notes/overrides that shouldn't be committed. Examples of what goes here:
+
+- Your actual homelab Vault LXC IP/hostname while testing
+- Personal shorthand or reminders for yourself mid-build
+- Any temporary "skip this check while I'm debugging" notes
+
+Delete this file's `.example` suffix and edit freely — it will never be
+committed thanks to `.gitignore`.
